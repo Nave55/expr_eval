@@ -2,16 +2,18 @@ package eval
 
 import "base:runtime"
 import "core:fmt"
+import "core:math"
 import "core:strconv"
 
 // odinfmt: disable
 TokenType :: enum u8 {
-	PLUS,              // '+'
-	MINUS,             // '-'
-	SLASH,             // '/'
-	STAR,              // '*'
-	PERCENT,           // '%'
-	PERCENT_PERCENT,   // '%%'
+	ADD,               // '+'
+	SUBTRACT,          // '-'
+	DIVIDE,            // '/'
+	MULTIPLY,          // '*'
+	POWER,             // '**'
+	TRUNCATED_MODULO,  // '%'
+	FLOORED_MODULO,    // '%%'
 	LEFT_PAREN,        // '('
 	RIGHT_PAREN,       // ')'
 	DOT,               // '.'
@@ -146,14 +148,15 @@ _scan_token :: proc(scanner: ^Scanner) -> Token {
 	case '(': return _make_token(scanner, .LEFT_PAREN)
 	case ')': return _make_token(scanner, .RIGHT_PAREN)
 	case '.': return _make_token(scanner, .DOT)
-	case '+': return _make_token(scanner, .PLUS)
-	case '-': return _make_token(scanner, .MINUS)
-	case '*': return _make_token(scanner, .STAR)
-	case '/': return _make_token(scanner, .SLASH)
+	case '+': return _make_token(scanner, .ADD)
+	case '-': return _make_token(scanner, .SUBTRACT)
+	case '*': return _make_token(scanner, _match(scanner, '*') ? .POWER : .MULTIPLY)
+	case '/': return _make_token(scanner, .DIVIDE)
 	case '&': return _make_token(scanner, .AND)
 	case '|': return _make_token(scanner, .OR)
 	case '~': return _make_token(scanner, .XOR)
-	case '%': return _make_token(scanner, _match(scanner, '%') ? .PERCENT_PERCENT : .PERCENT)
+	case '%':
+		return _make_token(scanner, _match(scanner, '%') ? .FLOORED_MODULO : .TRUNCATED_MODULO)
 	case '<': if _match(scanner, '<') { return _make_token(scanner, .SHIFT_LEFT) }
 	case '>': if _match(scanner, '>') { return _make_token(scanner, .SHIFT_RIGHT) }
 	}
@@ -173,6 +176,7 @@ Precedence :: enum u8 {
 	TERM,
 	FACTOR,
 	UNARY,
+	POWER,
 	PRIMARY,
 }
 
@@ -232,19 +236,21 @@ _consume :: proc(p: ^Parser, expected: TokenType, msg: string) -> bool {
 
 _infix_precedence :: proc(t: TokenType) -> Precedence {
 	#partial switch t {
+	case .POWER: return .POWER
 	case .OR: return .OR
 	case .XOR: return .XOR
 	case .AND: return .AND
 	case .SHIFT_LEFT, .SHIFT_RIGHT: return .SHIFT
-	case .PLUS, .MINUS: return .TERM
-	case .STAR, .SLASH, .PERCENT, .PERCENT_PERCENT: return .FACTOR
+	case .ADD, .SUBTRACT: return .TERM
+	case .MULTIPLY, .DIVIDE, .TRUNCATED_MODULO, .FLOORED_MODULO: return .FACTOR
 	case: return .NONE
 	}
 }
 
 _requires_whole :: proc(op: TokenType) -> bool {
 	#partial switch op {
-	case .OR, .XOR, .AND, .SHIFT_LEFT, .SHIFT_RIGHT, .PERCENT, .PERCENT_PERCENT: return true
+	case .OR, .XOR, .AND, .SHIFT_LEFT, .SHIFT_RIGHT, .TRUNCATED_MODULO, .FLOORED_MODULO:
+		return true
 	}
 	return false
 }
@@ -256,22 +262,24 @@ _fractional_op_msg :: proc(op: TokenType) -> string {
 	case .AND: return "Cannot perform bitwise AND with a fractional number"
 	case .SHIFT_LEFT: return "Cannot perform left shift with a fractional number"
 	case .SHIFT_RIGHT: return "Cannot perform right shift with a fractional number"
-	case .PERCENT, .PERCENT_PERCENT: return "Cannot perform modulo with a fractional number"
+	case .TRUNCATED_MODULO, .FLOORED_MODULO:
+		return "Cannot perform modulo with a fractional number"
 	}
 	return "Invalid fractional operand"
 }
 
 _eval_binary :: proc(op: TokenType, left: f64, right: f64) -> f64 {
 	#partial switch op {
-	case .PLUS: return left + right
-	case .MINUS: return left - right
-	case .STAR: return left * right
-	case .SLASH: return left / right
+	case .ADD: return left + right
+	case .SUBTRACT: return left - right
+	case .MULTIPLY: return left * right
+	case .DIVIDE: return left / right
+	case .POWER: return math.pow_f64(left, right)
 	case .AND: return f64(int(left) & int(right))
 	case .OR: return f64(int(left) | int(right))
 	case .XOR: return f64(int(left) ~ int(right))
-	case .PERCENT: return f64(int(left) % int(right))
-	case .PERCENT_PERCENT: return f64(int(left) %% int(right))
+	case .TRUNCATED_MODULO: return f64(int(left) % int(right))
+	case .FLOORED_MODULO: return f64(int(left) %% int(right))
 	case .SHIFT_LEFT: return f64(u64(left) << uint(right))
 	case .SHIFT_RIGHT: return f64(u64(left) >> uint(right))
 	}
@@ -296,11 +304,11 @@ _check_binary_op :: proc(
 	}
 
 	#partial switch op {
-	case .SLASH: if right.val == 0 {
+	case .DIVIDE: if right.val == 0 {
 				_parser_error(p, right.tok, "Division by zero")
 				return false
 			}
-	case .PERCENT, .PERCENT_PERCENT: if int(right.val) == 0 {
+	case .TRUNCATED_MODULO, .FLOORED_MODULO: if int(right.val) == 0 {
 				_parser_error(p, right.tok, "Modulo by zero")
 				return false
 			}
@@ -343,7 +351,7 @@ _parse_precedence :: proc(p: ^Parser, min_prec: Precedence) -> Parsed_Expr {
 		if !_check_binary_op(p, op_tok.type, left, right) { return {} }
 
 		val := _eval_binary(op_tok.type, left.val, right.val)
-		is_frac := left.is_fractional || right.is_fractional || op_tok.type == .SLASH
+		is_frac := left.is_fractional || right.is_fractional || op_tok.type == .DIVIDE
 
 		left = Parsed_Expr {
 			tok           = is_frac && right.is_fractional ? right.tok : left.tok,
@@ -364,11 +372,11 @@ _prefix :: proc(p: ^Parser, tok: Token, prev: Token) -> Parsed_Expr {
 			return {}
 		}
 		return Parsed_Expr{tok = tok, val = val, is_fractional = tok.type == .FRACTIONAL_NUMBER}
-	case .MINUS, .PLUS:
+	case .SUBTRACT, .ADD:
 		right := _parse_precedence(p, .UNARY)
 		if p.had_error { return {} }
 
-		val := tok.type == .MINUS ? -right.val : right.val
+		val := tok.type == .SUBTRACT ? -right.val : right.val
 		return Parsed_Expr{tok = right.tok, val = val, is_fractional = right.is_fractional}
 	case .LEFT_PAREN:
 		inner := _parse_precedence(p, .OR)
