@@ -1,5 +1,4 @@
-# expr_eval
-Parses a string representing an Odin expression and evaluates it to a f64.
+Library that can parse a string representing an Odin expression and evaluates it to a f64.
 
 ### Example
 ```odin
