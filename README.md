@@ -1,4 +1,4 @@
-Library that can parse a string representing an Odin expression and evaluates it to a f64.
+Library that can parse a string representing a math expression and evaluates it to a f64.
 
 ### Example
 ```odin
@@ -29,12 +29,13 @@ eval("* 1 20", true)
 ### Valid Tokens
 ```odin
 TokenType :: enum u8 {
-	PLUS,              // '+'
-	MINUS,             // '-'
-	SLASH,             // '/'
-	STAR,              // '*'
-	PERCENT,           // '%'
-	PERCENT_PERCENT,   // '%%'
+	ADD,               // '+'
+	SUBTRACT,          // '-'
+	DIVIDE,            // '/'
+	MULTIPLY,          // '*'
+	POWER,             // '**'
+	TRUNCATED_MODULO,  // '%'
+	FLOORED_MODULO,    // '%%'
 	LEFT_PAREN,        // '('
 	RIGHT_PAREN,       // ')'
 	DOT,               // '.'
