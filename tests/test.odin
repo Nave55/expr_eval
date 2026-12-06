@@ -1,5 +1,6 @@
-package eval
+package tests
 
+import e "../eval"
 import "core:math"
 import "core:testing"
 
@@ -30,7 +31,7 @@ test_valid_arithmetic_and_precedence :: proc(t: ^testing.T) {
 	}
 
 	for c in cases {
-		got, ok := eval(c.expr)
+		got, ok := e.eval(c.expr)
 		testing.expectf(t, ok, "expected %q to succeed", c.expr)
 		testing.expectf(
 			t,
@@ -65,7 +66,7 @@ test_valid_bitwise_and_shifts :: proc(t: ^testing.T) {
 	}
 
 	for c in cases {
-		got, ok := eval(c.expr)
+		got, ok := e.eval(c.expr)
 		testing.expectf(t, ok, "expected %q to succeed", c.expr)
 		testing.expectf(
 			t,
@@ -137,9 +138,9 @@ test_parse_failures :: proc(t: ^testing.T) {
 	}
 
 	for expr in invalid_exprs {
-		parser := Parser{}
-		init_parser(&parser, expr)
-		_, ok := parse_expression(&parser)
+		parser := e.Parser{}
+		e.init_parser(&parser, expr)
+		_, ok := e.parse_expression(&parser)
 		testing.expectf(t, !ok, "expected %q to fail parsing", expr)
 		testing.expectf(t, parser.had_error, "expected %q to set parser.had_error", expr)
 		testing.expectf(t, parser.error != "", "expected %q to produce an error message", expr)
