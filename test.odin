@@ -30,7 +30,7 @@ test_valid_arithmetic_and_precedence :: proc(t: ^testing.T) {
 	}
 
 	for c in cases {
-		got, ok := eval_expr(c.expr)
+		got, ok := eval(c.expr)
 		testing.expectf(t, ok, "expected %q to succeed", c.expr)
 		testing.expectf(
 			t,
@@ -65,7 +65,7 @@ test_valid_bitwise_and_shifts :: proc(t: ^testing.T) {
 	}
 
 	for c in cases {
-		got, ok := eval_expr(c.expr)
+		got, ok := eval(c.expr)
 		testing.expectf(t, ok, "expected %q to succeed", c.expr)
 		testing.expectf(
 			t,
