@@ -407,7 +407,7 @@ parse_expression :: proc(p: ^Parser) -> (val: f64, ok: bool) {
 	return parsed.val, true
 }
 
-eval_expr :: proc(source: string, print_error := false) -> (f64, bool) #optional_ok {
+eval :: proc(source: string, print_error := false) -> (f64, bool) #optional_ok {
 	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 	parser := Parser{}
 	init_parser(&parser, source)
