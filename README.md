@@ -1,9 +1,9 @@
-# Expression_Evaluator
+# expr_eval
 Parses a string representing an Odin expression and evaluates it to a f64.
 
 ### Example
 ```odin
-if val, ok := eval_expr("(4 << 1) * 30"); ok {
+if val, ok := eval("(4 << 1) * 30"); ok {
 	fmt.println(val)
 }
 
@@ -12,7 +12,7 @@ if val, ok := eval_expr("(4 << 1) * 30"); ok {
 
 To print an error if there is one add a true argument
 ```odin 
-eval_expr("1 * 20 !", true)
+eval("1 * 20 !", true)
 
 >> Unexpected token '!':
    '20 * 30 !'
@@ -20,7 +20,7 @@ eval_expr("1 * 20 !", true)
 ``` 
 
 ```odin 
-eval_expr("* 1 20", true)
+eval("* 1 20", true)
 
 >> Unexpected token in prefix position '*':
    '* 1 20'
